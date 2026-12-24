@@ -1,0 +1,154 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-obsidian: #080c12;
+  --color-panel: #0e141f;
+  --color-surface: #141c2b;
+  --color-surface-hover: #1a2538;
+  --color-hairline: #1f2b3e;
+  --color-hairline-strong: #2c3b54;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #080c12;
+    color: #e6edf7;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    letter-spacing: 0.005em;
+  }
+
+  /* Custom refined scrollbars for command center panels */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #080c12;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #243247;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #334663;
+  }
+}
+
+/* Leaflet dark command-center overrides */
+.leaflet-container {
+  background: #080c12 !important;
+  font-family: var(--font-sans) !important;
+  color: #e6edf7;
+}
+
+.leaflet-popup-content-wrapper {
+  background: #0f1724 !important;
+  color: #e6edf7 !important;
+  border: 1px solid #28364e !important;
+  border-radius: 8px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+}
+
+.leaflet-popup-tip {
+  background: #0f1724 !important;
+  border: 1px solid #28364e !important;
+}
+
+.leaflet-popup-close-button {
+  color: #94a3b8 !important;
+}
+.leaflet-popup-close-button:hover {
+  color: #f8fafc !important;
+}
+
+.leaflet-control-zoom {
+  border: 1px solid #243247 !important;
+  border-radius: 8px !important;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+}
+
+.leaflet-control-zoom a {
+  background: #0e141f !important;
+  color: #cbd5e1 !important;
+  border-bottom: 1px solid #1f2b3e !important;
+  width: 32px !important;
+  height: 32px !important;
+  line-height: 32px !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background: #1a2538 !important;
+  color: #ffffff !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(8, 12, 18, 0.78) !important;
+  color: #8496b0 !important;
+  font-size: 10px !important;
+  backdrop-filter: blur(4px);
+}
+.leaflet-control-attribution a {
+  color: #38bdf8 !important;
+}
+
+/* Custom marker pins */
+.fg-marker-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 2px solid #080c12;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.fg-marker-pin:hover {
+  transform: scale(1.15);
+}
+
+/* Subtle print / PDF Situation Report stylesheet */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+}
+
+.print-only {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

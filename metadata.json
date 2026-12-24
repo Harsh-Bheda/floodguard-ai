@@ -1,0 +1,6 @@
+{
+  "name": "FloodGuard AI",
+  "description": "Multimodal agentic satellite flood assessment and real-time emergency response command center with live weather telemetry, geospatial infrastructure mapping, vision depth analysis, and multilingual alert broadcasting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
