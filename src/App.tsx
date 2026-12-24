@@ -328,7 +328,7 @@ export default function App() {
         `Completed action plan · Severity ${planData.severityScore.toFixed(1)}/10 (${planData.severityLabel}).`
       );
 
-      // Publish live incident assessment over WebSocket to all connected dashboards
+      // Record updated incident assessment in regional watches feed
       socket.reportIncident({
         id: opts.incidentId,
         location: opts.location,
@@ -622,11 +622,11 @@ export default function App() {
           </button>
         </form>
 
-        {/* Zone 3: Single primary HITL action + live WS presence */}
+        {/* Zone 3: Single primary HITL action + operational status */}
         <div className="flex items-center gap-3 shrink-0">
           <div
             className="hidden items-center gap-1.5 font-mono text-[11px] text-slate-400 sm:flex whitespace-nowrap"
-            title="Real-time WebSocket connection status and active operators"
+            title="Operational hub connection status"
           >
             <span className={`h-2 w-2 rounded-full ${wsDotColor}`} />
             <span>{wsLabel}</span>
@@ -1061,16 +1061,16 @@ export default function App() {
 
             {activeTab === 'live' && (
               <div className="space-y-4">
-                {/* Connected Operators & WebSocket Stream */}
+                {/* Hub Status */}
                 <div className="flex items-center justify-between rounded-lg border border-[#1f2b3e] bg-[#0e141f] px-3.5 py-2.5 text-xs">
                   <div className="flex items-center gap-2">
                     <span className={`h-2 w-2 rounded-full ${wsDotColor}`} />
                     <span className="font-medium text-slate-200">
                       {socket.status === 'connected'
-                        ? 'Real-time WebSocket Stream Connected'
+                        ? 'Command Hub Ready'
                         : socket.status === 'connecting'
-                          ? 'Connecting to live stream…'
-                          : 'Offline local mode (auto-reconnecting)'}
+                          ? 'Checking hub status…'
+                          : 'Standalone local mode'}
                     </span>
                   </div>
                   <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-slate-400">

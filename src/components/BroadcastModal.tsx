@@ -130,7 +130,7 @@ export const BroadcastModal: React.FC<BroadcastModalProps> = ({
           <p className="text-[11px] leading-relaxed text-slate-400">
             {telegramConfigured
               ? 'Live Telegram Bot credentials detected on the server. Confirming will dispatch this message to Telegram and sync it to all connected command dashboards.'
-              : 'Preview mode: Telegram bot credentials are not configured on the server. Confirming will broadcast this alert live to all connected WebSocket dashboards and log it in the dispatch feed.'}
+              : 'Preview mode: Telegram bot credentials are not configured on the server. Confirming will log this alert in the operations dispatch feed.'}
           </p>
         </div>
 

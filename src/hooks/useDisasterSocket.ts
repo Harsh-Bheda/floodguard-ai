@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type {
   ActiveIncident,
   BroadcastAlert,
   DashboardEvent,
-  ServerStateSnapshot,
+  HazardLevel,
 } from '../types/flood';
 
 export type SocketStatus = 'connecting' | 'connected' | 'offline';
@@ -64,20 +64,32 @@ const DEFAULT_INCIDENTS: ActiveIncident[] = [
   },
 ];
 
+const INITIAL_EVENTS: DashboardEvent[] = [
+  {
+    id: 'evt-init-local',
+    type: 'system',
+    timestamp: new Date().toISOString(),
+    location: 'Command Hub',
+    summary: 'Regional satellite watch initialized for 3 active flood basins.',
+  },
+];
+
+function deriveHazardLevel(score: number): HazardLevel {
+  if (score >= 9) return 'Critical';
+  if (score >= 7) return 'Severe';
+  if (score >= 5) return 'High';
+  if (score >= 3) return 'Moderate';
+  return 'Low';
+}
+
 export function useDisasterSocket(): UseDisasterSocketReturn {
-  const [status, setStatus] = useState<SocketStatus>('connecting');
-  const [clientId, setClientId] = useState<string>('local');
+  const [status, setStatus] = useState<SocketStatus>('connected');
   const [operatorCount, setOperatorCount] = useState<number>(1);
   const [incidents, setIncidents] = useState<ActiveIncident[]>(DEFAULT_INCIDENTS);
   const [alerts, setAlerts] = useState<BroadcastAlert[]>([]);
-  const [events, setEvents] = useState<DashboardEvent[]>([]);
+  const [events, setEvents] = useState<DashboardEvent[]>(INITIAL_EVENTS);
   const [geminiConfigured, setGeminiConfigured] = useState<boolean>(false);
   const [telegramConfigured, setTelegramConfigured] = useState<boolean>(false);
-
-  const socketRef = useRef<WebSocket | null>(null);
-  const retryTimerRef = useRef<number | null>(null);
-  const retryAttemptRef = useRef<number>(0);
-  const unmountedRef = useRef<boolean>(false);
 
   const mergeIncident = useCallback((inc: ActiveIncident) => {
     setIncidents((prev) => {
@@ -103,138 +115,93 @@ export function useDisasterSocket(): UseDisasterSocketReturn {
     });
   }, []);
 
+  // Check optional HTTP hub capability flags (zero WebSocket usage)
   useEffect(() => {
-    unmountedRef.current = false;
+    let cancelled = false;
+    const controller = new AbortController();
 
-    const connect = () => {
-      if (unmountedRef.current) return;
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws`;
-
-      try {
-        setStatus((prev) => (prev === 'connected' ? 'connected' : 'connecting'));
-        const ws = new WebSocket(wsUrl);
-        socketRef.current = ws;
-
-        ws.onopen = () => {
-          if (unmountedRef.current) {
-            ws.close();
-            return;
+    fetch('/api/status', { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) return null;
+        const ct = res.headers.get('content-type') || '';
+        return ct.includes('application/json') ? res.json() : null;
+      })
+      .then(
+        (
+          data: {
+            geminiConfigured?: boolean;
+            telegramConfigured?: boolean;
+          } | null
+        ) => {
+          if (cancelled) return;
+          if (data) {
+            setGeminiConfigured(Boolean(data.geminiConfigured));
+            setTelegramConfigured(Boolean(data.telegramConfigured));
           }
-          retryAttemptRef.current = 0;
           setStatus('connected');
-        };
-
-        ws.onmessage = (evt) => {
-          try {
-            const msg = JSON.parse(String(evt.data)) as
-              | ({ type: 'state:init' } & ServerStateSnapshot)
-              | { type: 'presence:update'; operatorCount: number }
-              | { type: 'incident:updated'; incident: ActiveIncident }
-              | { type: 'alert:dispatched'; alert: BroadcastAlert }
-              | { type: 'event:appended'; event: DashboardEvent }
-              | { type: 'pong'; ts: number };
-
-            switch (msg.type) {
-              case 'state:init':
-                setClientId(msg.clientId);
-                setOperatorCount(msg.operatorCount);
-                if (Array.isArray(msg.incidents) && msg.incidents.length > 0) {
-                  setIncidents(msg.incidents);
-                }
-                if (Array.isArray(msg.alerts)) setAlerts(msg.alerts);
-                if (Array.isArray(msg.events)) setEvents(msg.events);
-                setGeminiConfigured(Boolean(msg.geminiConfigured));
-                setTelegramConfigured(Boolean(msg.telegramConfigured));
-                break;
-              case 'presence:update':
-                if (typeof msg.operatorCount === 'number') {
-                  setOperatorCount(msg.operatorCount);
-                }
-                break;
-              case 'incident:updated':
-                mergeIncident(msg.incident);
-                break;
-              case 'alert:dispatched':
-                mergeAlert(msg.alert);
-                break;
-              case 'event:appended':
-                mergeEvent(msg.event);
-                break;
-              default:
-                break;
-            }
-          } catch {
-            // Ignore malformed socket message
-          }
-        };
-
-        ws.onerror = () => {
-          // Handled cleanly in onclose
-        };
-
-        ws.onclose = () => {
-          socketRef.current = null;
-          if (unmountedRef.current) return;
-          setStatus('offline');
-          const delay = Math.min(15000, 1500 * Math.pow(1.6, retryAttemptRef.current));
-          retryAttemptRef.current += 1;
-          retryTimerRef.current = window.setTimeout(connect, delay);
-        };
-      } catch {
+          setOperatorCount(1);
+        }
+      )
+      .catch(() => {
+        if (cancelled) return;
         setStatus('offline');
-      }
-    };
-
-    connect();
-
-    // Heartbeat keep-alive
-    const pingTimer = window.setInterval(() => {
-      if (socketRef.current?.readyState === WebSocket.OPEN) {
-        socketRef.current.send(JSON.stringify({ type: 'ping' }));
-      }
-    }, 25000);
+      });
 
     return () => {
-      unmountedRef.current = true;
-      window.clearInterval(pingTimer);
-      if (retryTimerRef.current !== null) {
-        window.clearTimeout(retryTimerRef.current);
-      }
-      if (socketRef.current) {
-        socketRef.current.close();
-        socketRef.current = null;
-      }
+      cancelled = true;
+      controller.abort();
     };
-  }, [mergeAlert, mergeEvent, mergeIncident]);
+  }, []);
 
   const reportIncident = useCallback(
     (payload: Omit<ActiveIncident, 'updatedAt' | 'hazardLevel'>) => {
-      if (socketRef.current?.readyState === WebSocket.OPEN) {
-        socketRef.current.send(JSON.stringify({ type: 'incident:report', payload }));
-      }
+      const incident: ActiveIncident = {
+        ...payload,
+        hazardLevel: deriveHazardLevel(payload.severityScore),
+        updatedAt: new Date().toISOString(),
+      };
+      mergeIncident(incident);
+      mergeEvent({
+        id: `evt-inc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: 'assessment',
+        timestamp: new Date().toISOString(),
+        location: incident.location,
+        summary: `Updated risk assessment: ${incident.hazardLevel} (${incident.severityScore.toFixed(1)}/10) · ${incident.rain24hMm.toFixed(1)} mm rain`,
+      });
     },
-    []
+    [mergeEvent, mergeIncident]
   );
 
-  const sendAgentProgress = useCallback((location: string, summary: string) => {
-    if (socketRef.current?.readyState === WebSocket.OPEN) {
-      socketRef.current.send(
-        JSON.stringify({ type: 'agent:progress', payload: { location, summary } })
-      );
-    }
-  }, []);
+  const sendAgentProgress = useCallback(
+    (location: string, summary: string) => {
+      mergeEvent({
+        id: `evt-ag-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: 'agent',
+        timestamp: new Date().toISOString(),
+        location,
+        summary,
+      });
+    },
+    [mergeEvent]
+  );
 
   const recordAlertLocally = useCallback(
     (alert: BroadcastAlert) => {
       mergeAlert(alert);
+      mergeEvent({
+        id: `evt-al-${alert.id}`,
+        type: 'alert',
+        timestamp: alert.dispatchedAt,
+        location: alert.location,
+        summary: `${deriveHazardLevel(alert.severity)} (${alert.severity.toFixed(1)}/10) ${alert.language.toUpperCase()} alert dispatched.`,
+      });
     },
-    [mergeAlert]
+    [mergeAlert, mergeEvent]
   );
 
   return {
     status,
-    clientId,
+    clientId: 'local',
     operatorCount,
     incidents,
     alerts,

@@ -336,7 +336,7 @@ export const FloodMap: React.FC<FloodMapProps> = ({
       );
   }, [center.lat, center.lng, infrastructure, locationLabel, polygons]);
 
-  // Render live regional incident markers from WebSocket hub
+  // Render active regional watch markers
   useEffect(() => {
     const group = incidentsGroupRef.current;
     if (!group) return;
